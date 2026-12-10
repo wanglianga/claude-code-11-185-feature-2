@@ -1,0 +1,12 @@
+# 一键启动：docker compose up --build
+services:
+  hearing-host:
+    build: .
+    ports:
+      - "8080:8080"   # 官方站（公开）
+      - "8081:8081"   # 社区自托管页（公开）
+      - "8082:8082"   # 主持端（内部站）
+    environment:
+      PORT_OFFICIAL: "8080"
+      PORT_COMMUNITY: "8081"
+      PORT_HOST: "8082"

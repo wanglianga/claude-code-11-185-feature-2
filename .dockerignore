@@ -1,0 +1,11 @@
+node_modules
+releases
+build
+private-maps
+diagnostics
+offline-env
+data
+.git
+*.log
+Dockerfile
+docker-compose.yml
