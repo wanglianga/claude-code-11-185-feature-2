@@ -17,6 +17,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Store } from './store.mjs';
 import { currentRelease, runPublish } from './publish.mjs';
+import { ensureMediaAssets, clipPathForSegment, originalPathForStatement } from './mediaAssets.mjs';
+import { sendWavFile } from './mediaServe.mjs';
 
 const PORTS = {
   official: Number(process.env.PORT_OFFICIAL ?? 8080),
@@ -39,6 +41,15 @@ const SERVER_FORBIDDEN = [
 ];
 
 const publishState = { running: false, lastIssue: null, log: '' };
+
+// 启动时确保规范音频样本与分段裁剪存在（幂等确定性重建）。
+try {
+  const mediaManifest = ensureMediaAssets();
+  const statementCount = Object.keys(mediaManifest.statements).length;
+  console.log(`[server] 音频素材就绪：${statementCount} 份陈述、${Object.values(mediaManifest.statements).reduce((n, s) => n + Object.keys(s.segments).length, 0)} 个声段裁剪`);
+} catch (err) {
+  console.error(`[server] 音频素材初始化失败: ${err?.message ?? err}`);
+}
 
 function issueDir(issue, entry) {
   return path.join(RELEASES_DIR, issue, entry);
@@ -74,6 +85,63 @@ function apiRouter() {
     res.json(item);
   });
 
+  // ---- 已受理书面陈述（公开视图：文字/字幕/出处 + 逐句许可范围） ----
+
+  /** 公开陈述列表（历史页使用）；只含当前可公开的媒体 URL。 */
+  router.get('/statements', (req, res) => {
+    res.json(store.listPublicStatements());
+  });
+
+  /** 单份陈述的公开视图（前端轮询许可修订 rev 用）。 */
+  router.get('/public/statements/:id', (req, res) => {
+    const stmt = store.getStatement(req.params.id);
+    if (!stmt) return res.status(404).json({ error: '书面陈述不存在' });
+    res.json(store.publicStatement(stmt));
+  });
+
+  /**
+   * 公开分段媒体：这是居民端唯一能取得音频的入口。
+   * 服务端按当前许可状态逐段授权——未授权段 403、已撤回段 410；
+   * 发送的是按该句时间轴切出的独立 WAV 裁剪文件，
+   * 任何 Range/拖动/缓存命中都只能落在该句字节内。
+   */
+  router.get('/public/segments/:segmentId/media', (req, res) => {
+    const found = store.findSegment(req.params.segmentId);
+    if (!found) {
+      return res.status(404).json({ error: '声段不存在', code: 'SEGMENT_NOT_FOUND' });
+    }
+    const { statement, segment } = found;
+    if (!segment.consent.publicAudio) {
+      res.set('Cache-Control', 'no-store');
+      return res.status(403).json({
+        error: '该声段未获公开播音授权，仅可查阅文字',
+        code: 'MEDIA_NOT_LICENSED',
+        segmentId: segment.id,
+      });
+    }
+    if (segment.withdrawn) {
+      res.set('Cache-Control', 'no-store');
+      return res.status(410).json({
+        error: '该句公开播音授权已撤回',
+        code: 'CONSENT_WITHDRAWN',
+        segmentId: segment.id,
+        withdrawnAt: segment.withdrawnAt,
+      });
+    }
+    const file = clipPathForSegment(segment.id);
+    if (!fs.existsSync(file)) {
+      return res.status(503).json({ error: '媒体素材尚未就绪', code: 'MEDIA_NOT_READY' });
+    }
+    // ETag 令牌含陈述 rev：同陈述其他句子撤回导致 rev 变化时，
+    // 本句校验令牌也变化。许可媒体属同意敏感数据，统一 no-store：
+    // 不写入浏览器/代理缓存，使“从缓存恢复”任何路径都无法绕过
+    // 撤回后的实时授权（Range/ETag 仍支持拖动与条件探测）。
+    sendWavFile(req, res, file, {
+      etagToken: `clip:${segment.id}:sha:${statement.rev}:${segment.endSec}`,
+      cacheControl: 'no-store',
+    });
+  });
+
   router.post('/agenda/:id/opinions', (req, res) => {
     const item = store.getAgenda(req.params.id);
     if (!item) return res.status(404).json({ error: '议项不存在' });
@@ -101,14 +169,63 @@ function apiRouter() {
     res.json({ token: store.issueToken() });
   });
 
-  // 主持端接口需要令牌。
+  // 主持端接口需要令牌。<audio>/<video> 媒体请求无法设置 Authorization
+  // 头，因此原录音媒体端点额外接受 ?token=（仅限本机隔离演示）。
   router.use('/host', (req, res, next) => {
     const auth = req.headers.authorization ?? '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    let token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    if (!token && typeof req.query.token === 'string') token = req.query.token;
     if (!store.validToken(token)) {
       return res.status(401).json({ error: '未登录或令牌已失效' });
     }
     next();
+  });
+
+  // ---- 记录员：书面陈述、获准原录音调阅与逐句撤回 ----
+
+  router.get('/host/statements', (req, res) => {
+    res.json(store.listHostStatements());
+  });
+
+  /**
+   * 记录员调阅“获准原录音”：完整原始 WAV（含全部三个声段），
+   * 需主持端令牌；响应 private/no-store，不进入公开交付与公开缓存。
+   */
+  router.get('/host/statements/:id/original-media', (req, res) => {
+    const stmt = store.getStatement(req.params.id);
+    if (!stmt) return res.status(404).json({ error: '书面陈述不存在' });
+    const file = originalPathForStatement(stmt.id);
+    if (!file || !fs.existsSync(file)) {
+      return res.status(503).json({ error: '原录音素材尚未就绪' });
+    }
+    sendWavFile(req, res, file, {
+      etagToken: `original:${stmt.id}:${stmt.originalFile}`,
+      cacheControl: 'private, no-store',
+    });
+  });
+
+  /** 记录员撤回单个声段的公开播音授权（不影响其他已准段落）。 */
+  router.post('/host/statements/:id/segments/:segmentId/withdraw', (req, res) => {
+    let result;
+    try {
+      result = store.withdrawSegment(req.params.id, req.params.segmentId, {
+        reason: String(req.body?.reason ?? ''),
+        operator: String(req.body?.operator ?? 'host').slice(0, 40) || 'host',
+      });
+    } catch (err) {
+      if (err?.code === 'NOT_PUBLIC_AUDIO') {
+        return res.status(409).json({ error: err.message, code: err.code });
+      }
+      throw err;
+    }
+    if (!result) return res.status(404).json({ error: '陈述或声段不存在' });
+    res.json({
+      ok: true,
+      changed: result.changed,
+      rev: result.rev,
+      withdrawnAt: result.at,
+      statement: store.publicStatement(result.statement),
+    });
   });
 
   router.get('/host/opinions', (req, res) => {
@@ -199,6 +316,13 @@ function apiRouter() {
 function makeApp(entry) {
   const app = express();
   app.use(express.json({ limit: '256kb' }));
+  // API 元数据默认不缓存：许可状态（撤回）必须即时生效。
+  // 媒体路由会按许可状态覆盖 Cache-Control（裁剪片段 must-revalidate、
+  // 原录音 no-store）。
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.use('/api', apiRouter());
 
   if (entry === 'host') {

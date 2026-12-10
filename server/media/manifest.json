@@ -1,0 +1,74 @@
+{
+  "generatedAt": "2026-12-10T01:47:31.837Z",
+  "sampleRate": 22050,
+  "format": "pcm-s16le-mono-wav",
+  "statements": {
+    "stmt-binhe-written-01": {
+      "id": "stmt-binhe-written-01",
+      "originalFile": "hearing-binhe-20261210.wav",
+      "original": {
+        "bytes": 381510,
+        "sha256": "529b0236805a44db7debee9246da136c890e8258a09a48326d43a3fc6fd0a342",
+        "path": "/workspace/185-feature-2/server/media/hearing-binhe-20261210.wav"
+      },
+      "segments": {
+        "seg-binhe-s1": {
+          "segmentId": "seg-binhe-s1",
+          "clipFile": "clips/seg-binhe-s1.wav",
+          "startSec": 0,
+          "endSec": 2.6,
+          "markerFrequencyHz": 523.25,
+          "bytes": 114704,
+          "sha256": "6103ebc098ba8f260ea54d5abaad433aec9eff63103e08cfd9df0ba9c7e9b2d9"
+        },
+        "seg-binhe-s2": {
+          "segmentId": "seg-binhe-s2",
+          "clipFile": "clips/seg-binhe-s2.wav",
+          "startSec": 2.9,
+          "endSec": 5.5,
+          "markerFrequencyHz": 659.25,
+          "bytes": 114704,
+          "sha256": "70f8a7eeb6da4e190ae5670864c0d319d6c7947dbc1a903c7d88380e475c9422"
+        },
+        "seg-binhe-s3": {
+          "segmentId": "seg-binhe-s3",
+          "clipFile": "clips/seg-binhe-s3.wav",
+          "startSec": 5.8,
+          "endSec": 8.4,
+          "markerFrequencyHz": 783.99,
+          "bytes": 114704,
+          "sha256": "0708eb477c5705de3edb2f75c89af30b350921796693c998e6a6ddc2222282b6"
+        }
+      }
+    },
+    "stmt-garden-written-02": {
+      "id": "stmt-garden-written-02",
+      "originalFile": "hearing-garden-20261208.wav",
+      "original": {
+        "bytes": 253620,
+        "sha256": "d3bc597c143779e7ef7bb0b397827a7621f8046b64109dff6af6de7d5b3dcd2e",
+        "path": "/workspace/185-feature-2/server/media/hearing-garden-20261208.wav"
+      },
+      "segments": {
+        "seg-garden-g1": {
+          "segmentId": "seg-garden-g1",
+          "clipFile": "clips/seg-garden-g1.wav",
+          "startSec": 0,
+          "endSec": 2.6,
+          "markerFrequencyHz": 880,
+          "bytes": 114704,
+          "sha256": "9fa62a54e0df8f3e543a5612ac78ce8920cdca1a1ddb20173558108d1ac58b6f"
+        },
+        "seg-garden-g2": {
+          "segmentId": "seg-garden-g2",
+          "clipFile": "clips/seg-garden-g2.wav",
+          "startSec": 2.9,
+          "endSec": 5.5,
+          "markerFrequencyHz": 1046.5,
+          "bytes": 114704,
+          "sha256": "280e9606948fb2d176bd3e81547426e29eb5d13b2a60b4b59ce8cf59898890bd"
+        }
+      }
+    }
+  }
+}

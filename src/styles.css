@@ -49,3 +49,76 @@ button[disabled] { opacity: 0.6; cursor: default; }
 .status-timeline { display: flex; gap: 16px; list-style: none; padding: 0; }
 .status-timeline__step { color: #99a; }
 .status-timeline__step.is-done { color: #2f6bd8; font-weight: 600; }
+
+/* ---- 陈述与可选播音（本题新增） ---- */
+.site__nav { margin-top: 10px; }
+.site__history-link { color: #2f6bd8; font-size: 14px; text-decoration: none; }
+.site__history-link:hover { text-decoration: underline; }
+.history-view__intro { background: #eef4ff; border: 1px solid #cfdcf7; border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+.history-view__back { margin: 8px 0 16px; }
+.statement-section { margin: 20px 0; }
+.statement-section__title { font-size: 19px; border-left: 4px solid #2f6bd8; padding-left: 10px; }
+.statement-section__hint { color: #55607a; font-size: 13px; background: #f1f4fa; border-radius: 6px; padding: 8px 12px; }
+.statement { background: #fff; border: 1px solid #dde1e7; border-radius: 10px; padding: 16px 20px; margin: 14px 0; }
+.statement__header h3 { margin: 0 0 6px; font-size: 16px; }
+.statement__meta { color: #55607a; font-size: 13px; margin: 0 0 8px; }
+.statement__refresh { background: #eef2f8; color: #2f4a7a; padding: 5px 12px; font-size: 13px; }
+.statement__provenance { background: #faf7ee; border: 1px solid #e7dcc0; border-radius: 8px; padding: 10px 14px; font-size: 13px; margin: 10px 0; }
+.statement__provenance ul { margin: 6px 0 0; padding-left: 18px; }
+.statement__provenance code { background: #f0e9d6; padding: 1px 5px; border-radius: 4px; }
+.statement__segments { list-style: none; margin: 12px 0 0; padding: 0; }
+.statement-seg { border: 1px solid #e3e7ee; border-radius: 8px; padding: 12px 14px; margin: 10px 0; }
+.statement-seg--playable { border-left: 4px solid #2e9e6b; }
+.statement-seg--text-only { border-left: 4px solid #b7a15c; background: #fdfcf6; }
+.statement-seg--withdrawn { border-left: 4px solid #c0564f; background: #fdf6f5; }
+.statement-seg__head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.statement-seg__index { font-weight: 700; color: #2f6bd8; }
+.statement-seg__speaker { color: #445; }
+.consent-badge { margin-left: auto; font-size: 12px; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.consent-badge--ok { background: #e6f6ee; color: #1d7a4f; border: 1px solid #b6e2cb; }
+.consent-badge--muted { background: #f6f1df; color: #8a6d1f; border: 1px solid #e3d6a8; }
+.consent-badge--off { background: #fdeceb; color: #a23a34; border: 1px solid #f0c0bd; }
+.statement-seg__text { font-size: 15px; line-height: 1.7; margin: 8px 0 4px; }
+.statement-seg__marker { color: #7a8294; font-size: 12px; margin: 0 0 8px; }
+.statement-seg__no-audio { color: #8a6d1f; font-size: 13px; margin: 8px 0 0; }
+.statement-seg__withdrawn { color: #a23a34; font-size: 13px; background: #fbe9e7; border-radius: 6px; padding: 8px 10px; margin: 8px 0 0; }
+.statement__events { margin-top: 12px; font-size: 13px; }
+.statement__events summary { cursor: pointer; color: #2f6bd8; }
+.consent-timeline { list-style: none; padding: 0; margin: 8px 0 0; }
+.consent-timeline li { padding: 4px 0; border-bottom: 1px dashed #e3e7ee; }
+.consent-timeline time { color: #8a93a5; margin-right: 8px; font-variant-numeric: tabular-nums; }
+.audio-player { margin-top: 10px; background: #f4f8ff; border: 1px solid #d4e1f7; border-radius: 8px; padding: 10px 12px; }
+.audio-player__row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.audio-player__toggle { background: #2e9e6b; font-size: 14px; padding: 8px 16px; }
+.audio-player__marker { font-size: 12px; color: #4a6a9f; }
+.audio-player audio { display: none; } /* 自定义控件；原生元素保留给测试与解码 */
+.audio-player__seek-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.audio-player__seek { flex: 1; accent-color: #2f6bd8; }
+.audio-player__time { font-size: 12px; color: #55607a; font-variant-numeric: tabular-nums; min-width: 86px; text-align: right; }
+.audio-player__caption { margin-top: 8px; background: #fff; border: 1px solid #e0e6f0; border-radius: 6px; padding: 8px 12px; }
+.audio-player__caption.is-active { border-color: #7aa2e3; box-shadow: 0 0 0 2px rgba(122, 162, 227, 0.18); }
+.audio-player__caption-tag { display: inline-block; font-size: 11px; color: #fff; background: #7a869c; border-radius: 4px; padding: 1px 7px; margin-bottom: 4px; }
+.audio-player__caption-text { margin: 0; font-size: 14px; line-height: 1.7; }
+.audio-player__error { color: #a23a34; font-size: 13px; }
+.audio-player__scope { color: #66708a; font-size: 12px; line-height: 1.6; margin: 8px 0 0; }
+.host-statements { margin: 24px 0; }
+.host__hint { color: #55607a; font-size: 13px; background: #f1f4fa; border-radius: 6px; padding: 8px 12px; }
+.host__meta { color: #55607a; font-size: 12px; margin-top: 4px; }
+.host-statement { background: #fff; border: 1px solid #dde1e7; border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+.host-seg-list { list-style: none; padding: 0; margin: 8px 0; }
+.host-seg__marker { font-size: 12px; color: #4a6a9f; }
+.host-seg__basis { color: #66708a; font-size: 12px; margin: 2px 0; }
+.host-recording { background: #f4f8ff; border: 1px solid #d4e1f7; border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.host-recording audio { width: 100%; margin-top: 8px; }
+.host-seg { border-top: 1px dashed #e3e7ee; padding: 8px 0; }
+.host-seg__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.host-seg__text { margin: 6px 0; font-size: 14px; line-height: 1.6; }
+.host-withdraw-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+.host-withdraw-row input { flex: 1; min-width: 200px; }
+.host-withdraw-btn { background: #c0564f; padding: 6px 14px; font-size: 13px; }
+.host-withdrawn-note { color: #a23a34; font-size: 13px; }
+@media (max-width: 600px) {
+  .consent-badge { margin-left: 0; }
+  .audio-player__seek-row { flex-wrap: wrap; }
+  .audio-player__time { text-align: left; }
+}

@@ -11,6 +11,8 @@
     "capture": "node tools/capture.mjs",
     "diagnose": "node tools/diagnose.mjs",
     "verify": "node tools/run-demo.mjs",
+    "verify:audio": "node tools/verify-audio.mjs",
+    "build:audio": "node tools/build-audio.mjs",
     "report": "node tools/metrics.mjs"
   },
   "dependencies": {

@@ -9,16 +9,168 @@
 import React, { useEffect, useState } from 'react';
 import {
   HostOpinion,
+  HostStatement,
   hostAccept,
   hostListOpinions,
+  hostListStatements,
   hostLogin,
+  hostOriginalMediaUrl,
   hostPublish,
   hostPublishStatus,
   hostReply,
+  hostWithdrawSegment,
 } from './hostApi';
 import { reviewReplyBody } from '../private/review/reviewEngine';
 import { ErrorBoundary } from '../app/ErrorBoundary';
 import { reportClientError } from '../app/diagnostics';
+
+function formatHostTime(iso: string | null): string {
+  if (!iso) return '';
+  return iso.slice(0, 16).replace('T', ' ');
+}
+
+/**
+ * 记录员书面陈述管理区：
+ *  - 调阅完整获准原录音（含三个声标，令牌经查询参数传给 <audio>）；
+ *  - 查看每句的同意范围与声标；
+ *  - 对已授权公开播音的句子执行单句撤回（不影响其他段落）。
+ */
+function HostStatementSection(props: {
+  readonly statements: readonly HostStatement[];
+  readonly operator: string;
+  readonly onChanged: () => Promise<void>;
+  readonly onNotice: (msg: string) => void;
+}): React.JSX.Element {
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function doWithdraw(statementId: string, segmentId: string): Promise<void> {
+    setBusyId(segmentId);
+    try {
+      const res = await hostWithdrawSegment(
+        statementId,
+        segmentId,
+        reasons[segmentId] ?? '',
+        props.operator || 'host',
+      );
+      props.onNotice(
+        `已撤回 ${segmentId} 的公开播音授权（许可修订 rev=${res.rev}）；公开端将在一个轮询周期内停止提供该句，其他已准段落不受影响。`,
+      );
+      await props.onChanged();
+    } catch (err) {
+      props.onNotice(`撤回失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <section className="host-statements" data-testid="statements-section">
+      <h2>书面陈述 · 录音调阅与逐句许可（记录员）</h2>
+      <p className="host__hint">
+        原录音为完整现场录音（含全部声段），仅记录员凭主持端令牌可调阅；公开端只提供居民逐句授权的裁剪句。
+      </p>
+      {props.statements.length === 0 ? <p>暂无已受理书面陈述。</p> : null}
+      {props.statements.map((stmt) => (
+        <article key={stmt.id} className="host-statement" data-testid={`host-statement-${stmt.id}`} data-rev={stmt.rev}>
+          <header>
+            <strong>{stmt.title}</strong>
+            <div className="host__meta">
+              陈述人：{stmt.residentName} · 议项 <code>{stmt.agendaId}</code> · 修订 rev={stmt.rev} ·
+              受理于 {formatHostTime(stmt.acceptedAt)} · 记录员 {stmt.recorder}
+            </div>
+          </header>
+
+          <div className="host-recording" data-testid={`host-recording-${stmt.id}`}>
+            <p>
+              <strong>获准原录音（内部调阅）</strong>：<code>{stmt.originalFile}</code> ·{' '}
+              {stmt.provenance.sampleRateHz}Hz · 录制 {formatHostTime(stmt.provenance.recordedAt)} ·{' '}
+              {stmt.provenance.location}
+            </p>
+            <button
+              type="button"
+              data-testid={`host-original-play-${stmt.id}`}
+              onClick={() => {
+                const el = document.querySelector<HTMLAudioElement>(`[data-testid="host-original-audio-${stmt.id}"]`);
+                void el?.play().catch(() => undefined);
+              }}
+            >
+              ▶ 调阅播放完整原录音（含全部声标）
+            </button>
+            <audio
+              controls
+              preload="none"
+              data-testid={`host-original-audio-${stmt.id}`}
+              src={hostOriginalMediaUrl(stmt.id)}
+            />
+          </div>
+
+          <ol className="host-seg-list">
+            {stmt.segments.map((seg) => (
+              <li key={seg.id} className="host-seg" data-testid={`segment-row-${seg.id}`} data-withdrawn={seg.withdrawn ? 'true' : 'false'}>
+                <div className="host-seg__row">
+                  <strong>第 {seg.index} 句 · {seg.speaker}</strong>
+                  <span className="host-seg__marker">{seg.marker.label}</span>
+                  {seg.withdrawn ? (
+                    <span className="consent-badge consent-badge--off" data-testid={`host-withdrawn-badge-${seg.id}`}>
+                      已撤回 {formatHostTime(seg.withdrawnAt)}
+                    </span>
+                  ) : seg.consent.publicAudio ? (
+                    <span className="consent-badge consent-badge--ok">已授权公开播音</span>
+                  ) : (
+                    <span className="consent-badge consent-badge--muted">
+                      {seg.id === 'seg-binhe-s3' ? '仅同意公开文字' : '未授权公开播音'}
+                    </span>
+                  )}
+                </div>
+                <p className="host-seg__text" data-testid={`host-seg-text-${seg.id}`}>{seg.text}</p>
+                <p className="host-seg__basis">授权依据：{seg.consent.basis}</p>
+                {seg.withdrawn ? (
+                  <p className="host-withdrawn-note" data-testid={`host-withdrawn-note-${seg.id}`}>
+                    撤回原因：{seg.withdrawReason ?? '—'}（操作人 {seg.withdrawnBy ?? 'host'}）
+                  </p>
+                ) : seg.consent.publicAudio ? (
+                  <div className="host-withdraw-row">
+                    <input
+                      placeholder="撤回原因（可选，将记入许可历史）"
+                      value={reasons[seg.id] ?? ''}
+                      data-testid={`withdraw-reason-${seg.id}`}
+                      onChange={(e) => setReasons((r) => ({ ...r, [seg.id]: e.target.value }))}
+                    />
+                    <button
+                      type="button"
+                      className="host-withdraw-btn"
+                      data-testid={`withdraw-${seg.id}`}
+                      disabled={busyId === seg.id}
+                      onClick={() => void doWithdraw(stmt.id, seg.id)}
+                    >
+                      {busyId === seg.id ? '撤回中…' : `撤回第 ${seg.index} 句公开播音`}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="host-withdrawn-note">该句本就不向公众提供播音，无需撤回。</p>
+                )}
+              </li>
+            ))}
+          </ol>
+
+          <details className="statement__events">
+            <summary>许可/撤回时间线（{stmt.events.length} 条）</summary>
+            <ul className="consent-timeline">
+              {[...stmt.events].reverse().map((e, i) => (
+                <li key={`${e.at}-${e.type}-${i}`}>
+                  <time>{formatHostTime(e.at)}</time>
+                  <strong>{e.label}</strong>
+                  {e.detail ? <span> — {e.detail}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </article>
+      ))}
+    </section>
+  );
+}
 
 /** 主持端应用。 */
 export function HostApp(): React.JSX.Element {
@@ -27,6 +179,7 @@ export function HostApp(): React.JSX.Element {
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [opinions, setOpinions] = useState<HostOpinion[]>([]);
+  const [statements, setStatements] = useState<HostStatement[]>([]);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [makeupDate, setMakeupDate] = useState('');
@@ -37,13 +190,17 @@ export function HostApp(): React.JSX.Element {
     setOpinions(await hostListOpinions());
   }
 
+  async function reloadStatements(): Promise<void> {
+    setStatements(await hostListStatements());
+  }
+
   async function doLogin(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     setLoginError(null);
     try {
       await hostLogin(username, password);
       setLoggedIn(true);
-      await reload();
+      await Promise.all([reload(), reloadStatements()]);
     } catch (err) {
       setLoginError(err instanceof Error ? err.message : String(err));
     }
@@ -167,6 +324,12 @@ export function HostApp(): React.JSX.Element {
             </article>
           ))}
         </section>
+        <HostStatementSection
+          statements={statements}
+          operator={username || 'host'}
+          onChanged={reloadStatements}
+          onNotice={setNotice}
+        />
         <section>
           <h2>改发（重新发布两个公开入口）</h2>
           <label>

@@ -71,3 +71,91 @@ export function hostPublish(makeupDate: string, note: string): Promise<{ issue: 
 export function hostPublishStatus(): Promise<{ running: boolean; lastIssue: string | null; log: string }> {
   return req('/api/host/publish-status');
 }
+
+// ---------------------------------------------------------------------------
+// 已受理书面陈述、原录音调阅与逐句撤回（记录员）
+// ---------------------------------------------------------------------------
+
+export interface HostMarker {
+  readonly id: string;
+  readonly frequencyHz: number;
+  readonly label: string;
+}
+
+export interface HostSegment {
+  readonly id: string;
+  readonly index: number;
+  readonly speaker: string;
+  readonly speakerRole: string;
+  readonly text: string;
+  readonly startSec: number;
+  readonly endSec: number;
+  readonly marker: HostMarker;
+  readonly consent: {
+    readonly publicText: boolean;
+    readonly publicAudio: boolean;
+    readonly recorderOriginalAccess: boolean;
+    readonly basis: string;
+  };
+  readonly caption: { start: number; end: number; text: string } | null;
+  readonly withdrawn: boolean;
+  readonly withdrawnAt: string | null;
+  readonly withdrawReason: string | null;
+  readonly withdrawnBy: string | null;
+}
+
+export interface HostConsentEvent {
+  readonly type: string;
+  readonly at: string;
+  readonly segmentId: string | null;
+  readonly label: string;
+  readonly detail: string;
+}
+
+export interface HostStatement {
+  readonly id: string;
+  readonly agendaId: string;
+  readonly title: string;
+  readonly residentName: string;
+  readonly status: string;
+  readonly submittedAt: string;
+  readonly acceptedAt: string;
+  readonly recorder: string;
+  readonly originalFile: string;
+  readonly rev: number;
+  readonly provenance: {
+    readonly sourceTitle: string;
+    readonly sourceFile: string;
+    readonly recordedAt: string;
+    readonly location: string;
+    readonly keeper: string;
+    readonly note: string;
+    readonly sampleRateHz: number;
+  };
+  readonly segments: HostSegment[];
+  readonly events: HostConsentEvent[];
+}
+
+/** 获取全部书面陈述（内部完整视图，含未授权段落与原录音文件名）。 */
+export function hostListStatements(): Promise<HostStatement[]> {
+  return req<HostStatement[]>('/api/host/statements');
+}
+
+/** 原录音媒体地址：<audio> 无法带 Authorization 头，使用一次性会话令牌查询参数。 */
+export function hostOriginalMediaUrl(statementId: string): string {
+  const qs = token ? `?token=${encodeURIComponent(token)}` : '';
+  return `/api/host/statements/${encodeURIComponent(statementId)}/original-media${qs}`;
+}
+
+/** 记录员撤回单个声段的公开播音授权。 */
+export function hostWithdrawSegment(
+  statementId: string,
+  segmentId: string,
+  reason: string,
+  operator = 'host',
+): Promise<{ ok: boolean; changed: boolean; rev: number; withdrawnAt: string }> {
+  return req(`/api/host/statements/${encodeURIComponent(statementId)}/segments/${encodeURIComponent(segmentId)}/withdraw`, {
+    method: 'POST',
+    body: JSON.stringify({ reason, operator }),
+  });
+}
